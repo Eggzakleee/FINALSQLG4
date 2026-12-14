@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+
 class Program
 {
     // [OOP - POLYMORPHISM: subtype polymorphism] A List<User> can hold Admin and StandardUser objects.
@@ -14,34 +14,32 @@ class Program
     public static List<PrerequisiteRule> rules = new List<PrerequisiteRule>();
     public static List<GoalChecklist> presets = new List<GoalChecklist>();
     public static List<SystemLog> systemLogs = new List<SystemLog>();
+
     static void Main()
     {
-        string exitMessage = "Thanks for using InOrder.";
         try
         {
-            ConsoleUi.beginSession();
+            if (!ConsoleUi.canClearScreen()) ConsoleUi.showBanner();
             ConsoleUi.loading();
             loadStartingData();
             runMainMenu();
         }
         catch (EndOfStreamException)
         {
-            exitMessage = "Input ended. Exiting InOrder.";
+            Console.WriteLine("\nInput ended. Exiting InOrder.");
         }
-        finally
-        {
-            ConsoleUi.endSession();
-        }
-        Console.WriteLine(exitMessage);
     }
+
     static void runMainMenu()
     {
         while (true)
         {
             ConsoleUi.heading("Main menu");
             int choice = Input.showMenu("Exit", "Log in", "Sign up (standard account)");
+
             if (choice == 0)
             {
+                Console.WriteLine("Thanks for using InOrder.");
                 return;
             }
             else if (choice == 1)
@@ -69,6 +67,7 @@ class Program
             }
         }
     }
+
     static void signUp()
     {
         StandardUser newUser = new StandardUser();
@@ -79,13 +78,15 @@ class Program
             users.Add(newUser);
         }
     }
+
     static User logIn()
     {
         ConsoleUi.heading("Log in");
         string loginName = Input.readRequired("Username or admin ID: ");
+
         User foundUser = null;
-        // [OOP - POLYMORPHISM: subtype polymorphism] The same User reference type handles both account types.
         foreach (User user in users)
+        // [OOP - POLYMORPHISM: subtype polymorphism] The same User reference type handles both account types.
         {
             if (user.matchesLogin(loginName))
             {
@@ -93,16 +94,18 @@ class Program
                 break;
             }
         }
+
         string password = Input.readSecret("Password: ");
         ConsoleUi.loading();
         if (foundUser != null && foundUser.login(password))
         {
             return foundUser;
         }
+
         SystemLog failedLog = new SystemLog("Error", "Sign-in attempt failed.", "Authentication");
         failedLog.saveLog();
-        ConsoleUi.heading("Log in");
         ConsoleUi.error("Unable to sign in.");
+
         // Flowchart: Forgot password? -> input backup key
         if (Input.confirm("Reset your password using a backup key?"))
         {
@@ -121,6 +124,7 @@ class Program
         }
         return null;
     }
+
     // Finds a document type by name. If it is new, it is added to the list.
     public static DocumentType getDocumentType(string name)
     {
@@ -135,6 +139,7 @@ class Program
         documentTypes.Add(newType);
         return newType;
     }
+
     // Finds a document type by name. If it is new, makes one but does NOT add it to the list.
     public static DocumentType findDocumentType(string name)
     {
@@ -147,28 +152,34 @@ class Program
         }
         return new DocumentType(0, name, "", 5);
     }
+
     // Starting presets, one sample rule, and demo accounts for both roles.
     static void loadStartingData()
     {
         DocumentType postalId = getDocumentType("Postal ID");
         DocumentType birthCertificate = getDocumentType("PSA Birth Certificate");
         rules.Add(new PrerequisiteRule(1, postalId, birthCertificate, "Sample Postal ID prerequisite."));
+
         GoalChecklist passport = new GoalChecklist(1, "Passport", "Prepare a passport application.");
         passport.updateChecklist(new string[] { "PSA Birth Certificate", "Valid ID", "Application Form / Appointment" });
         presets.Add(passport);
+
         GoalChecklist license = new GoalChecklist(2, "Driver's License", "Prepare a driver's license application.");
         license.updateChecklist(new string[] { "PSA Birth Certificate / Valid ID", "Medical Certificate", "Practical Driving Course Certificate" });
         presets.Add(license);
+
         GoalChecklist nbi = new GoalChecklist(3, "NBI Clearance", "Prepare an NBI clearance application.");
         nbi.updateChecklist(new string[] { "2 Valid IDs", "Online Application Reference", "Clearance Fee" });
         presets.Add(nbi);
+
         // [OOP - POLYMORPHISM: subtype polymorphism] Different derived objects are added to the same List<User>.
-        users.Add(new Admin(900000001, "admin", "admin123", "123456"));
-        users.Add(new StandardUser(100000001, "demo1", "demo123", "987654"));
-        users.Add(new StandardUser(100000002, "demo2", "demo143", "765431"));
-        users.Add(new StandardUser(100000003, "demo3", "demo345", "765432"));
+        users.Add(new Admin(900000001, "admin", "admin123", "12345678"));
+        users.Add(new StandardUser(100000001, "demo1", "demo123", "98765431"));
+        users.Add(new StandardUser(100000002, "demo2", "demo143", "08765431"));
+        users.Add(new StandardUser(100000003, "demo3", "demo345", "08765432"));
     }
 }
+
 // [OOP - ABSTRACTION] Abstract base class: represents shared account data and behavior.
 // User cannot be instantiated directly; concrete subclasses represent specific account roles.
 abstract class User
@@ -180,10 +191,10 @@ abstract class User
     private string password;      // saved as "salt:hash", never the real password
     private bool hasConsent;
     private bool isAdmin;
-    private const int BackupKeyLength = 6;
     private string backupKey;     // saved as a hash
     private bool isActive;
     private DateTime creationDate;
+
     // Empty user. register() fills it in.
     // [OOP - POLYMORPHISM: constructor overloading] Parameterless User constructor.
     protected User()
@@ -191,6 +202,7 @@ abstract class User
         isActive = true;
         creationDate = DateTime.Today;
     }
+
     // Ready-made user (used for the demo accounts).
     // [OOP - POLYMORPHISM: constructor overloading] Same constructor name, different parameter list.
     protected User(int userID, string username, string password, string backupKey, bool isAdmin)
@@ -203,6 +215,7 @@ abstract class User
         this.creationDate = DateTime.Today;
         saveCredentials(password, backupKey);
     }
+
     // ----- getters -----
     // [OOP - ENCAPSULATION] Public getters provide access to selected private account fields.
     public int getUserID() { return userID; }
@@ -210,19 +223,21 @@ abstract class User
     public bool getIsAdmin() { return isAdmin; }
     public bool getIsActive() { return isActive; }
     public DateTime getCreationDate() { return creationDate; }
+
     public void register()
     {
         ConsoleUi.heading("Sign up / Data privacy consent");
-        ConsoleUi.line("Data Privacy Act of 2012 (Republic Act No. 10173)");
-        ConsoleUi.line();
-        ConsoleUi.line("InOrder uses your account details, vault entries, and goal checklists");
-        ConsoleUi.line("to run your account. It keeps these in memory until the program closes.");
-        ConsoleUi.line("Your password and backup key are stored as hashes.");
-        ConsoleUi.line("Administrators can view system events and anonymous usage totals.");
+        Console.WriteLine("Data Privacy Act of 2012 (Republic Act No. 10173)");
+        Console.WriteLine();
+        Console.WriteLine("InOrder uses your account details, vault entries, and goal checklists");
+        Console.WriteLine("to run your account. It keeps these in memory until the program closes.");
+        Console.WriteLine("Your password and backup key are stored as hashes.");
+        Console.WriteLine("Administrators can view system events and anonymous usage totals.");
         if (!Input.confirm("Do you consent to this use of your data?"))
         {
             return;
         }
+
         ConsoleUi.heading("Sign up / Account details");
         string newUsername = Input.readRequired("Choose a username: ");
         foreach (User existing in Program.users)
@@ -233,22 +248,26 @@ abstract class User
                 return;
             }
         }
+
         string newPassword = readNewPassword();
         string newBackupKey = generateBackupKey();
+
         username = newUsername;
         userID = generateUserID();
         hasConsent = true;
         ConsoleUi.loading();
         saveCredentials(newPassword, newBackupKey);
-        ConsoleUi.heading("Sign up / Backup key");
+
         ConsoleUi.success("Account created. User ID: " + userID);
-        ConsoleUi.line("Save this single-use backup key: " + newBackupKey);
+        Console.WriteLine("Save this single-use backup key: " + newBackupKey);
     }
+
     public bool matchesLogin(string loginName)
     {
         return Input.sameText(username, loginName) ||
             (isAdmin && loginName == userID.ToString(CultureInfo.InvariantCulture));
     }
+
     // Flowchart: Input user details -> Valid?
     // [OOP - ABSTRACTION] Callers use login() without needing to know how credentials are verified.
     public bool login(string enteredPassword)
@@ -259,14 +278,14 @@ abstract class User
         }
         return false;
     }
+
     public void logout()
     {
-        ConsoleUi.heading("Log out");
         ConsoleUi.success("Signed out of " + username + ".");
     }
+
     public void changePassword()
     {
-        ConsoleUi.heading("Change password");
         string current = Input.readSecret("Current password: ");
         if (!validateCredentials(current))
         {
@@ -275,6 +294,7 @@ abstract class User
         }
         updatePassword();
     }
+
     // Flowchart: Forgot Password? -> Input Backup Key -> Correct Key? -> Insert new Password
     public void resetPassword()
     {
@@ -289,11 +309,14 @@ abstract class User
         }
         updatePassword();
     }
+
     protected void deactivate()
     {
         isActive = false;
     }
+
     // ----- private helpers -----
+
     // [OOP - ENCAPSULATION / ABSTRACTION] Private helper hides internal password verification.
     private bool validateCredentials(string enteredPassword)
     {
@@ -302,10 +325,12 @@ abstract class User
         string enteredHash = hashPassword(enteredPassword, salt);
         return enteredHash == parts[1];
     }
+
     private bool verifyBackupKey(string enteredKey)
     {
-        return enteredKey.Length == BackupKeyLength && hashBackupKey(enteredKey) == backupKey;
+        return hashBackupKey(enteredKey) == backupKey;
     }
+
     private int generateUserID()
     {
         int newID = 100000001;
@@ -327,66 +352,50 @@ abstract class User
         }
         return newID;
     }
+
     private string generateBackupKey()
     {
-        // Each of the 32 symbols has an equal chance for a random byte.
-        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        byte[] bytes = makeRandomBytes(BackupKeyLength);
-        char[] key = new char[BackupKeyLength];
-        for (int i = 0; i < key.Length; i++)
-        {
-            key[i] = alphabet[bytes[i] % alphabet.Length];
-        }
-        return new string(key);
+        byte[] bytes = makeRandomBytes(16);
+        return BitConverter.ToString(bytes).Replace("-", "");
     }
+
     private bool validateNewPassword(string newPassword)
     {
         return !string.IsNullOrWhiteSpace(newPassword);
     }
+
     private string readNewPassword()
     {
-        string errorMessage = null;
+        Console.WriteLine("Enter a non-empty password.");
         while (true)
         {
-            // Redraw the password step before showing the reason for a retry.
-            ConsoleUi.heading("Create a password");
-            if (errorMessage != null)
-            {
-                ConsoleUi.error(errorMessage);
-            }
-            else
-            {
-                ConsoleUi.line("Enter a non-empty password.");
-            }
             string newPassword = Input.readSecret("New password: ");
             if (!validateNewPassword(newPassword))
             {
-                errorMessage = "Password cannot be empty.";
+                ConsoleUi.error("Password cannot be empty.");
                 continue;
             }
+
             string confirmation = Input.readSecret("Confirm password: ", ConsoleColor.Green);
             if (newPassword == confirmation)
             {
                 return newPassword;
             }
-            errorMessage = "The passwords did not match.";
+            ConsoleUi.error("The passwords did not match.");
         }
     }
+
     // Used by changePassword() and resetPassword(): new password and a new backup key.
     private void updatePassword()
     {
         string newPassword = readNewPassword();
-        string newBackupKey;
-        do
-        {
-            newBackupKey = generateBackupKey();
-        } while (verifyBackupKey(newBackupKey));
+        string newBackupKey = generateBackupKey();
         ConsoleUi.loading();
         saveCredentials(newPassword, newBackupKey);
-        ConsoleUi.heading("Password recovery / Backup key");
         ConsoleUi.success("Password updated.");
-        ConsoleUi.line("Save this single-use backup key: " + newBackupKey);
+        Console.WriteLine("Save this single-use backup key: " + newBackupKey);
     }
+
     // The real password and key are never stored. Only a salted hash is.
     // [OOP - ENCAPSULATION / ABSTRACTION] Credential storage and hashing are internal implementation details.
     private void saveCredentials(string newPassword, string newBackupKey)
@@ -395,27 +404,29 @@ abstract class User
         password = Convert.ToBase64String(salt) + ":" + hashPassword(newPassword, salt);
         backupKey = hashBackupKey(newBackupKey);
     }
+
     private string hashPassword(string text, byte[] salt)
     {
         Rfc2898DeriveBytes hasher = new Rfc2898DeriveBytes(text, salt, 600000, HashAlgorithmName.SHA256);
         return Convert.ToBase64String(hasher.GetBytes(32));
     }
+
     private string hashBackupKey(string text)
     {
         SHA256 sha = SHA256.Create();
         byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
         return Convert.ToBase64String(hash);
     }
+
     private byte[] makeRandomBytes(int length)
     {
         byte[] bytes = new byte[length];
-        using (RandomNumberGenerator random = RandomNumberGenerator.Create())
-        {
-            random.GetBytes(bytes);
-        }
+        RandomNumberGenerator random = RandomNumberGenerator.Create();
+        random.GetBytes(bytes);
         return bytes;
     }
 }
+
 // [OOP - INHERITANCE] StandardUser derives from User and reuses login(), logout(), and other accessible members.
 class StandardUser : User
 {
@@ -423,14 +434,18 @@ class StandardUser : User
     // [OOP - ENCAPSULATION] Each standard user stores its vault and goals in private fields.
     private Vault vault = new Vault();
     private List<Goal> goals = new List<Goal>();
+
     // [OOP - POLYMORPHISM: constructor overloading] StandardUser has a parameterless constructor.
     public StandardUser() { }
+
     // [OOP - POLYMORPHISM: constructor overloading] StandardUser also accepts account details.
     // [OOP - INHERITANCE] base(...) calls the parent User constructor to initialize shared account state.
     public StandardUser(int userID, string username, string password, string backupKey)
         : base(userID, username, password, backupKey, false) { }
+
     public Vault getVault() { return vault; }
     public List<Goal> getGoals() { return goals; }
+
     // Flowchart A: the standard menu.
     public void displayMenu()
     {
@@ -438,7 +453,15 @@ class StandardUser : User
         {
             ConsoleUi.heading("Standard user menu");
             ConsoleUi.success("Signed in as " + getUsername());
-            int choice = Input.showMenu("Log out", "Vault", "Goals");
+
+            ConsoleUi.option(1, "Vault");
+            ConsoleUi.option(2, "Goals");
+            ConsoleUi.option(3, "Check a deadline");
+            ConsoleUi.option(4, "Compare goals");
+            ConsoleUi.option(0, "Log out");
+
+            int choice = Input.readChoice("Choice: ", 4);
+
             if (choice == 0)
             {
                 // [OOP - INHERITANCE] logout() is inherited from User, not reimplemented here.
@@ -447,53 +470,63 @@ class StandardUser : User
             }
             else if (choice == 1) manageDocuments();
             else if (choice == 2) manageGoals();
+            else if (choice == 3) monitorGoals();
+            else if (choice == 4) crosscheckDocuments();
+            else ConsoleUi.error("That menu option is not available.");
         }
         logout();   // only reached when the account was deactivated
     }
+
     // Flowchart: View, Create, or Update Doc?
     public void manageDocuments()
     {
         // [OOP - ABSTRACTION] The user delegates document management to Vault rather than handling its internals.
         vault.displayVaultMenu();
     }
+
+    // Flowchart: Select or Create Goals? (preset, custom, or edit a deadline)
     public void manageGoals()
     {
-        while (true)
-        {
-            ConsoleUi.heading("Goals");
-            showGoalSummary();
-            int choice = Input.showMenu("Back", "Select a preset goal", "Add a custom goal",
-                "Edit a deadline", "View a saved goal and check its deadline", "Compare goals");
-            if (choice == 0) return;
-            else if (choice == 1) addGoal(pickPreset());
-            else if (choice == 2) addGoal(createCustomChecklist());
-            else if (choice == 3) editDeadline();
-            else if (choice == 4) monitorGoals();
-            else if (choice == 5) crosscheckDocuments();
-        }
-    }
-    private void showGoalSummary()
-    {
-        ConsoleUi.line("Goals for " + getUsername());
+        ConsoleUi.heading("Goals");
+        Console.WriteLine("Goals for " + getUsername());
         if (goals.Count == 0)
         {
-            ConsoleUi.line("You have no saved goals.");
+            Console.WriteLine("You have no saved goals.");
         }
         foreach (Goal goal in goals)
         {
             List<DocumentType> actions = goal.makeActionPlan(vault);
             int buffer = goal.calculateDaysLeft() - goal.calculateProcessingDays(actions);
             goal.updateGoalStatus(buffer, actions.Count);
-            ConsoleUi.text($"\"{goal.getGoalName()}\" | {goal.getProgress():P0} ready | due {Input.formatDate(goal.getDeadline())} | ");
+            Console.Write($"\"{goal.getGoalName()}\" | {goal.getProgress():P0} ready | due {Input.formatDate(goal.getDeadline())} | ");
             ConsoleUi.status(goal.getGoalStatus());
         }
-    }
-    private void addGoal(GoalChecklist checklist)
-    {
+
+        int choice = Input.showMenu("Back", "Select a preset goal", "Add a custom goal", "Edit a deadline");
+        if (choice == 0)
+        {
+            return;
+        }
+        if (choice == 3)
+        {
+            editDeadline();
+            return;
+        }
+
+        GoalChecklist checklist = null;
+        if (choice == 1)
+        {
+            checklist = pickPreset();
+        }
+        else
+        {
+            checklist = createCustomChecklist();
+        }
         if (checklist == null)
         {
             return;
         }
+
         foreach (Goal goal in goals)
         {
             if (Input.sameText(goal.getGoalName(), checklist.getGoalName()))
@@ -502,17 +535,36 @@ class StandardUser : User
                 return;
             }
         }
-        goals.Add(new Goal(goals.Count + 1, checklist, readDeadline(checklist.getGoalName())));
+
+        goals.Add(new Goal(goals.Count + 1, checklist, readDeadline()));
         ConsoleUi.success("Goal saved.");
     }
+
+    // Menu option "Monitor document validity": shows Valid / At-Risk / Expired for every document.
+    public void monitorDocuments()
+    {
+        ConsoleUi.heading("Document validity");
+        List<Document> documents = vault.getDocuments();
+        if (documents.Count == 0)
+        {
+            ConsoleUi.notice("The vault is empty.");
+            return;
+        }
+        foreach (Document document in documents)
+        {
+            Console.Write(document.getDocumentType().getDocumentTypeName() + ": ");
+            ConsoleUi.status(document.determineStatus());
+        }
+    }
+
     public void monitorGoals()
     {
-        ConsoleUi.heading("Goals / View a saved goal");
         Goal goal = selectGoal();
         if (goal == null)
         {
             return;
         }
+
         ConsoleUi.heading("Goals / Deadline check");
         ConsoleUi.loading();
         List<DocumentType> actions = goal.makeActionPlan(vault);
@@ -520,17 +572,19 @@ class StandardUser : User
         int daysLeft = goal.calculateDaysLeft();
         int bufferDays = daysLeft - waitingDays;
         goal.updateGoalStatus(bufferDays, actions.Count);
-        ConsoleUi.line($"\"{goal.getGoalName()}\" | Deadline: {Input.formatDate(goal.getDeadline())}");
+
+        Console.WriteLine($"\"{goal.getGoalName()}\" | Deadline: {Input.formatDate(goal.getDeadline())}");
         foreach (GoalRequirement requirement in goal.getRequirements())
         {
-            ConsoleUi.text("- " + requirement.getRequirementName() + ": ");
+            Console.Write("- " + requirement.getRequirementName() + ": ");
             ConsoleUi.status(requirement.getStatus(), (". " + requirement.getAction()).TrimEnd());
         }
-        ConsoleUi.line($"Progress: {goal.getProgress():P0}");
-        ConsoleUi.line("\n\nPreparation order:");
+
+        Console.WriteLine($"Progress: {goal.getProgress():P0}");
+        Console.WriteLine("\n\nPreparation order:");
         if (actions.Count == 0)
         {
-            ConsoleUi.line("  No outstanding documents.");
+            Console.WriteLine("  No outstanding documents.");
         }
         foreach (DocumentType action in actions)
         {
@@ -540,13 +594,14 @@ class StandardUser : User
             {
                 instruction = "Renew";
             }
-            ConsoleUi.line("- " + instruction + " " + action.getDocumentTypeName() + " (" + action.getProcessingDays() + " estimated days)");
+            Console.WriteLine("- " + instruction + " " + action.getDocumentTypeName() + " (" + action.getProcessingDays() + " estimated days)");
         }
-        ConsoleUi.line("Days left: " + daysLeft + " | Preparation days: " + waitingDays + " | Buffer: " + bufferDays);
-        ConsoleUi.text("Status: ");
+        Console.WriteLine("Days left: " + daysLeft + " | Preparation days: " + waitingDays + " | Buffer: " + bufferDays);
+        Console.Write("Status: ");
         ConsoleUi.status(goal.getGoalStatus());
-        ConsoleUi.line("Estimates are for document preparation in the classroom example.");
+        Console.WriteLine("Estimates are for document preparation in the classroom example.");
     }
+
     // Flowchart: Crosscheck Documents? -> compare goals, shared across 2+ goals? -> rank shared papers
     public void crosscheckDocuments()
     {
@@ -556,6 +611,7 @@ class StandardUser : User
             ConsoleUi.notice("Add a goal first.");
             return;
         }
+
         // Put the goals in deadline order (bubble sort on a copy of the list).
         List<Goal> sortedGoals = new List<Goal>(goals);
         for (int i = 0; i < sortedGoals.Count - 1; i++)
@@ -570,18 +626,21 @@ class StandardUser : User
                 }
             }
         }
+
         // combinedActions holds each missing document once.
         // counts[i] is how many goals need combinedActions[i].
         List<DocumentType> combinedActions = new List<DocumentType>();
         List<int> counts = new List<int>();
+
         ConsoleUi.loading();
         foreach (Goal goal in sortedGoals)
         {
             List<DocumentType> actions = goal.makeActionPlan(vault);
             int buffer = goal.calculateDaysLeft() - goal.calculateProcessingDays(actions);
             goal.updateGoalStatus(buffer, actions.Count);
-            ConsoleUi.text($"\"{goal.getGoalName()}\": {goal.getProgress():P0} ready | ");
+            Console.Write($"\"{goal.getGoalName()}\": {goal.getProgress():P0} ready | ");
             ConsoleUi.status(goal.getGoalStatus());
+
             foreach (DocumentType action in actions)
             {
                 int position = -1;
@@ -603,6 +662,7 @@ class StandardUser : User
                 }
             }
         }
+
         // A document needed by several goals is counted only once.
         int totalDays = 0;
         foreach (DocumentType action in combinedActions)
@@ -610,6 +670,7 @@ class StandardUser : User
             totalDays = totalDays + action.getProcessingDays();
         }
         ConsoleUi.notice("\nCombined preparation estimate: " + totalDays + " days");
+
         if (combinedActions.Count > 0)
         {
             List<string> names = new List<string>();
@@ -618,20 +679,20 @@ class StandardUser : User
                 names.Add(action.getDocumentTypeName());
             }
             names.Sort();
-            ConsoleUi.line("Outstanding document types:");
-            foreach (string name in names)
-            {
-                ConsoleUi.line("- " + name);
-            }
+            Console.WriteLine("Outstanding document types: " + string.Join(", \n", names));
         }
+
         rankSharedDocuments(combinedActions, counts);
+
         Goal closest = findClosestGoal(sortedGoals);
         ConsoleUi.success($"Closest goal to finishing: \"{closest.getGoalName()}\"");
     }
+
     private void rankSharedDocuments(List<DocumentType> combinedActions, List<int> counts)
     {
         bool[] alreadyShown = new bool[combinedActions.Count];
         bool printedHeading = false;
+
         for (int round = 0; round < combinedActions.Count; round++)
         {
             int best = -1;
@@ -648,13 +709,14 @@ class StandardUser : User
             }
             if (!printedHeading)
             {
-                ConsoleUi.line("Shared documents (most goals first):");
+                Console.WriteLine("Shared documents (most goals first):");
                 printedHeading = true;
             }
-            ConsoleUi.line("- " + combinedActions[best].getDocumentTypeName() + " (needed by " + counts[best] + " goals)");
+            Console.WriteLine("- " + combinedActions[best].getDocumentTypeName() + " (needed by " + counts[best] + " goals)");
             alreadyShown[best] = true;
         }
     }
+
     private Goal findClosestGoal(List<Goal> goalList)
     {
         Goal closest = goalList[0];
@@ -667,6 +729,7 @@ class StandardUser : User
         }
         return closest;
     }
+
     private Goal selectGoal()
     {
         if (goals.Count == 0)
@@ -686,9 +749,10 @@ class StandardUser : User
         }
         return goals[index];
     }
+
     private GoalChecklist pickPreset()
     {
-        ConsoleUi.heading("Goals / Select a preset goal");
+        Console.WriteLine("Select a preset goal");
         List<string> labels = new List<string>();
         foreach (GoalChecklist preset in Program.presets)
         {
@@ -701,9 +765,9 @@ class StandardUser : User
         }
         return Program.presets[index];
     }
+
     private GoalChecklist createCustomChecklist()
     {
-        ConsoleUi.heading("Goals / Add a custom goal");
         string name = Input.readRequired("Goal name: ");
         foreach (GoalChecklist preset in Program.presets)
         {
@@ -718,21 +782,20 @@ class StandardUser : User
         checklist.manageRequirements();
         return checklist;
     }
+
     private void editDeadline()
     {
-        ConsoleUi.heading("Goals / Edit a deadline");
         Goal goal = selectGoal();
         if (goal == null)
         {
             return;
         }
-        goal.setDeadline(readDeadline(goal.getGoalName()));
+        goal.setDeadline(readDeadline());
         ConsoleUi.success("Deadline updated to " + Input.formatDate(goal.getDeadline()) + ".");
     }
-    private DateTime readDeadline(string goalName)
+
+    private DateTime readDeadline()
     {
-        ConsoleUi.heading("Goals / Set deadline");
-        ConsoleUi.line("Goal: " + goalName);
         DateTime today = DateTime.Today;
         DateTime? typed = Input.readOptionalDate("Deadline (YYYY-MM-DD)\n(If blank, default 30 days from today): ", today, DateTime.MaxValue);
         if (typed == null)
@@ -741,13 +804,34 @@ class StandardUser : User
         }
         return typed.Value;
     }
+
+    private void manageAccount()
+    {
+        ConsoleUi.heading("Manage account");
+        Console.WriteLine(getUsername() + " | User ID: " + getUserID() + " | Account created: " + Input.formatDate(getCreationDate()));
+        int choice = Input.showMenu("Back", "Change password", "Deactivate account");
+        if (choice == 1)
+        {
+            changePassword();
+        }
+        else if (choice == 2)
+        {
+            if (Input.confirm("Deactivate this account for the rest of this session?"))
+            {
+                deactivate();
+                ConsoleUi.success("Account deactivated.");
+            }
+        }
+    }
 }
+
 // [OOP - INHERITANCE] Admin derives from User and reuses shared account behavior.
 class Admin : User
 {
+    // [OOP - INHERITANCE] base(...) initializes the inherited account state with the admin flag.
     public Admin(int userID, string username, string password, string backupKey)
-        // [OOP - INHERITANCE] base(...) initializes the inherited account state with the admin flag.
         : base(userID, username, password, backupKey, true) { }
+
     public void displayAdminMenu()
     {
         while (true)
@@ -756,8 +840,10 @@ class Admin : User
             ConsoleUi.success("Signed in as " + getUsername());
             int choice = Input.showMenu("Log out", "Edit preset checklists",
                 "View anonymous statistics", "View system logs");
+
             if (choice == 0)
             {
+                // [OOP - INHERITANCE] Admin also uses the logout() method defined in User.
                 logout();
                 return;
             }
@@ -766,6 +852,7 @@ class Admin : User
             else if (choice == 3) accessErrorLogs();
         }
     }
+
     private void editPresetChecklists()
     {
         ConsoleUi.heading("Edit preset checklists", ConsoleColor.Magenta);
@@ -779,23 +866,25 @@ class Admin : User
         {
             return;
         }
+
         GoalChecklist checklist = Program.presets[index];
-        ConsoleUi.heading("Edit preset / " + checklist.getGoalName(), ConsoleColor.Magenta);
         List<string> currentNames = new List<string>();
         foreach (RequirementChecklist requirement in checklist.getRequirements())
         {
             currentNames.Add(requirement.getRequirementName());
         }
-        ConsoleUi.line("Current requirements: " + string.Join(", ", currentNames));
+        Console.WriteLine("Current requirements: " + string.Join(", ", currentNames));
         checklist.manageRequirements();
         ConsoleUi.success("Preset updated. Existing goals keep their saved requirements.");
     }
+
     public void viewAnonymousStats()
     {
         ConsoleUi.heading("Anonymous statistics", ConsoleColor.Magenta);
-        ConsoleUi.line("Active standard users: " + countActiveUsers());
+        Console.WriteLine("Active standard users: " + countActiveUsers());
         ConsoleUi.notice("Most selected preset: " + findMostSelectedGoal());
     }
+
     private int countActiveUsers()
     {
         int total = 0;
@@ -808,10 +897,12 @@ class Admin : User
         }
         return total;
     }
+
     public string findMostSelectedGoal()
     {
         List<string> names = new List<string>();
         List<int> counts = new List<int>();
+
         foreach (User user in Program.users)
         {
             if (user.getIsAdmin() || !user.getIsActive())
@@ -844,10 +935,12 @@ class Admin : User
                 }
             }
         }
+
         if (names.Count == 0)
         {
             return "None yet";
         }
+
         int best = 0;
         for (int i = 1; i < names.Count; i++)
         {
@@ -860,20 +953,24 @@ class Admin : User
         }
         return names[best];
     }
+
     // Flowchart: Show Full System Log
     private void accessErrorLogs()
     {
         SystemLog.viewLogs();
     }
 }
-// [OOP - ENCAPSULATION] Log details are private; log methods manage and present the stored state.
+
 class SystemLog
 {
+    // [OOP - ENCAPSULATION] Log details are private; log methods manage and present the stored state.
     private int logID;
     private DateTime logDate;
     private string logType;
     private string logDetails;
     private string affectedFeature;
+    private bool isResolved;
+
     public SystemLog(string logType, string logDetails, string affectedFeature)
     {
         this.logID = Program.systemLogs.Count + 1;
@@ -881,45 +978,70 @@ class SystemLog
         this.logType = logType;
         this.logDetails = logDetails;
         this.affectedFeature = affectedFeature;
+        this.isResolved = false;
     }
+
     public void saveLog()
     {
         Program.systemLogs.Add(this);
     }
+
     public string getLogDetails()
     {
-        return logDate.ToString("g") + " | " + logType + " | " + affectedFeature + " | " + logDetails;
+        string state = "Open";
+        if (isResolved)
+        {
+            state = "Resolved";
+        }
+        return logDate.ToString("g") + " | " + logType + " | " + affectedFeature + " | " + logDetails + " (" + state + ")";
     }
+
     public static void viewLogs()
     {
         ConsoleUi.heading("System logs", ConsoleColor.Magenta);
-        int errorCount = 0;
+
+        int openErrors = 0;
         foreach (SystemLog log in Program.systemLogs)
         {
-            if (log.logType == "Error")
+            if (log.logType == "Error" && !log.isResolved)
             {
-                errorCount++;
+                openErrors++;
             }
         }
-        ConsoleUi.line("Total errors: " + errorCount);
+        string systemStatus = "OK";
+        if (openErrors > 0)
+        {
+            systemStatus = "Errors to review";
+        }
+        ConsoleUi.notice("System status: " + systemStatus + " | Open errors: " + openErrors);
+
         if (Program.systemLogs.Count == 0)
         {
-            ConsoleUi.line("No log entries yet.");
+            return;
         }
+
+        List<string> labels = new List<string>();
         foreach (SystemLog log in Program.systemLogs)
         {
-            ConsoleUi.line("- " + log.getLogDetails());
+            labels.Add(log.getLogDetails());
         }
-        Input.showMenu("Back");
+        int index = Input.selectFromList(labels);
+        if (index >= 0 && Input.confirm("Mark this entry as resolved?"))
+        {
+            Program.systemLogs[index].isResolved = true;
+            ConsoleUi.success("Log entry marked as resolved.");
+        }
     }
 }
-// [OOP - ENCAPSULATION] Private document-type attributes are exposed through public getters.
+
 class DocumentType
 {
+    // [OOP - ENCAPSULATION] Private document-type attributes are exposed through public getters.
     private int documentTypeID;
     private string documentTypeName;
     private string description;
     private int estimatedProcessingDays;
+
     public DocumentType(int documentTypeID, string documentTypeName, string description, int estimatedProcessingDays)
     {
         this.documentTypeID = documentTypeID;
@@ -927,26 +1049,30 @@ class DocumentType
         this.description = description;
         this.estimatedProcessingDays = estimatedProcessingDays;
     }
+
     public int getDocumentTypeID() { return documentTypeID; }
-    // [OOP - ENCAPSULATION] Getters expose document attributes without direct field access.
     public string getDocumentTypeName() { return documentTypeName; }
     public string getDescription() { return description; }
     public int getProcessingDays() { return estimatedProcessingDays; }
+
     // Two types are the same if their names match (capital letters do not matter).
     public bool isSame(DocumentType other)
     {
         return Input.sameText(documentTypeName, other.getDocumentTypeName());
     }
 }
-// [OOP - ENCAPSULATION] Document attributes and the warning threshold are hidden inside the class.
+
 class Document
 {
+    // [OOP - ENCAPSULATION] Document attributes and the warning threshold are hidden inside the class.
     private const int warningDays = 30;     // "At-Risk" means expiring within 30 days
+
     private int documentID;
     private DocumentType documentType;
     private string documentName;            // the paper type or format, e.g. "Plastic card"
     private DateTime issueDate;
     private DateTime? expiryDate;           // null means it never expires
+
     public Document(int documentID, DocumentType documentType, string documentName, DateTime issueDate, DateTime? expiryDate)
     {
         this.documentID = documentID;
@@ -955,11 +1081,14 @@ class Document
         this.issueDate = issueDate;
         this.expiryDate = expiryDate;
     }
+
+    // [OOP - ENCAPSULATION] Getters expose document attributes without direct field access.
     public int getDocumentID() { return documentID; }
     public DocumentType getDocumentType() { return documentType; }
     public string getDocumentName() { return documentName; }
     public DateTime getIssueDate() { return issueDate; }
     public DateTime? getExpiryDate() { return expiryDate; }
+
     public bool validateDetails()
     {
         if (expiryDate.HasValue && expiryDate.Value < issueDate)
@@ -968,6 +1097,7 @@ class Document
         }
         return true;
     }
+
     // [OOP - ENCAPSULATION] Document changes are performed through a public method rather than direct field assignment.
     public void updateDetails(DocumentType newType, string newName, DateTime newIssueDate, DateTime? newExpiryDate)
     {
@@ -976,6 +1106,7 @@ class Document
         issueDate = newIssueDate;
         expiryDate = newExpiryDate;
     }
+
     // Days until it expires. null if it never expires.
     public int? getDaysRemaining()
     {
@@ -985,6 +1116,7 @@ class Document
         }
         return (expiryDate.Value - DateTime.Today).Days;
     }
+
     public bool checkExpiry()
     {
         if (expiryDate.HasValue && expiryDate.Value < DateTime.Today)
@@ -993,10 +1125,12 @@ class Document
         }
         return false;
     }
+
     public bool checkValidity()
     {
         return isUsableOn(DateTime.Today);
     }
+
     // Is this document issued and not expired on the given date? (Used for goal deadlines.)
     public bool isUsableOn(DateTime date)
     {
@@ -1010,6 +1144,7 @@ class Document
         }
         return true;
     }
+
     // [OOP - ABSTRACTION] determineStatus() exposes the result (Valid, At-Risk, or Expired) and hides the checks.
     public string determineStatus()
     {
@@ -1025,12 +1160,15 @@ class Document
         return "Valid";
     }
 }
-// [OOP - ENCAPSULATION] The vault stores its documents in a private list.
+
 class Vault
 {
-    // [OOP - ENCAPSULATION] saveDocument() provides a method for adding a document to the internal list.
+    // [OOP - ENCAPSULATION] The vault stores its documents in a private list.
+    // Note: getDocuments() returns the mutable list itself, so the collection is not fully protected.
     private List<Document> documents = new List<Document>();
+
     public List<Document> getDocuments() { return documents; }
+
     // Flowchart: View, Create, or Update Doc?
     public void displayVaultMenu()
     {
@@ -1044,10 +1182,13 @@ class Vault
             else if (choice == 3) updateDocument();
         }
     }
+
+    // [OOP - ENCAPSULATION] saveDocument() provides a method for adding a document to the internal list.
     public void saveDocument(Document document)
     {
         documents.Add(document);
     }
+
     // Flowchart: Existing Document List & Details
     public void viewDocuments()
     {
@@ -1057,14 +1198,16 @@ class Vault
             ConsoleUi.notice("The vault is empty.");
             return;
         }
+
         ConsoleUi.options("Back", "Valid only", "At-Risk only", "Expired only", "All documents");
         int statusChoice = Input.readChoice("Status: ", 4);
+        Console.WriteLine();
         if (statusChoice == 0)
         {
             return;
         }
         string[] statusNames = { "", "Valid", "At-Risk", "Expired" };
-        ConsoleUi.heading("Vault / Filter by paper type");
+
         // Keep only the documents with the chosen status.
         List<Document> visibleDocuments = new List<Document>();
         foreach (Document document in documents)
@@ -1079,6 +1222,7 @@ class Vault
             ConsoleUi.notice("No documents match that status.");
             return;
         }
+
         // Make a sorted list of the paper types that appear.
         List<string> paperTypes = new List<string>();
         foreach (Document document in visibleDocuments)
@@ -1094,27 +1238,31 @@ class Vault
             ConsoleUi.option(i + 1, paperTypes[i]);
         }
         int paperChoice = Input.readChoice("Paper type (0 for all): ", paperTypes.Count);
-        ConsoleUi.heading("Vault / Document details");
+        Console.WriteLine();
+
         foreach (Document document in visibleDocuments)
         {
             if (paperChoice > 0 && !Input.sameText(document.getDocumentName(), paperTypes[paperChoice - 1]))
             {
                 continue;
             }
+
             string expiry = "No expiry";
             if (document.getExpiryDate().HasValue)
             {
                 expiry = Input.formatDate(document.getExpiryDate().Value);
             }
-            ConsoleUi.text(document.getDocumentType().getDocumentTypeName() + " | " + document.getDocumentName() + " | " +
+            Console.Write(document.getDocumentType().getDocumentTypeName() + " | " + document.getDocumentName() + " | " +
                 "Issued " + Input.formatDate(document.getIssueDate()) + " | " + expiry + " | ");
             ConsoleUi.status(document.determineStatus());
         }
     }
+
     // Flowchart: Add new document? -> Enter document details -> Document saved
     public void createDocument()
     {
-        Document document = readDocument(documents.Count + 1, "Vault / Add document");
+        ConsoleUi.heading("Vault / Add document");
+        Document document = readDocument(documents.Count + 1);
         if (document == null)
         {
             return;
@@ -1127,6 +1275,7 @@ class Vault
         saveDocument(document);
         ConsoleUi.success("Document saved.");
     }
+
     // Flowchart: Update existing document? -> Select & edit document details
     public void updateDocument()
     {
@@ -1136,7 +1285,7 @@ class Vault
         {
             return;
         }
-        Document fresh = readDocument(chosen.getDocumentID(), "Vault / Update document");
+        Document fresh = readDocument(chosen.getDocumentID());
         if (fresh == null)
         {
             return;
@@ -1144,6 +1293,7 @@ class Vault
         chosen.updateDetails(fresh.getDocumentType(), fresh.getDocumentName(), fresh.getIssueDate(), fresh.getExpiryDate());
         ConsoleUi.success("Document updated.");
     }
+
     private Document selectDocument()
     {
         List<string> labels = new List<string>();
@@ -1152,13 +1302,16 @@ class Vault
             labels.Add(document.getDocumentType().getDocumentTypeName() + " (" + document.getDocumentName() + ")");
         }
         int index = Input.selectFromList(labels);
+        Console.WriteLine();
         if (index < 0)
         {
             return null;
         }
         return documents[index];
     }
+
     // Returns a document that is issued and not expired on the given date, or null if there is none.
+    // [OOP - ABSTRACTION] Callers request a usable document without implementing the search and date checks.
     public Document findDocument(string typeName, DateTime date)
     {
         foreach (Document document in documents)
@@ -1170,6 +1323,7 @@ class Vault
         }
         return null;
     }
+
     // True if the vault has any document of this type, even an expired one.
     public bool ownsDocumentType(string typeName)
     {
@@ -1182,8 +1336,9 @@ class Vault
         }
         return false;
     }
+
     // Asks for the type, paper type and dates. Returns null if the user picks Back.
-    private Document readDocument(int documentID, string title)
+    private Document readDocument(int documentID)
     {
         List<string> documentOptions = new List<string>(new string[]
         {
@@ -1191,56 +1346,65 @@ class Vault
             "UMID", "PRC ID", "Voter's ID", "Medical Certificate", "Practical Driving Course Certificate",
             "Application Form", "Appointment", "Online Application Reference", "Clearance Fee", "Other"
         });
-        string typeName = readOption(title, "Document type", documentOptions);
+        string typeName = readOption("Document type", documentOptions);
         if (typeName == null)
         {
             return null;
         }
+
         List<string> paperOptions = new List<string>(new string[]
         {
             "Security paper", "Plain paper", "Plastic card", "Booklet", "Digital copy", "Other"
         });
-        string paperType = readOption(title, "Paper type or format", paperOptions);
+        string paperType = readOption("Paper type or format", paperOptions);
         if (paperType == null)
         {
             return null;
         }
-        ConsoleUi.heading(title + " / Dates");
-        ConsoleUi.line(typeName + " | " + paperType);
+
         DateTime issued = Input.readOptionalDate("Issue date (YYYY-MM-DD): ", DateTime.MinValue, DateTime.Today, false).Value;
+        Console.WriteLine();
         DateTime? expiry = Input.readOptionalDate("Expiry date (YYYY-MM-DD, blank for no expiry): ", issued, DateTime.MaxValue);
+        Console.WriteLine();
+
         DocumentType type = Program.findDocumentType(typeName);
         return new Document(documentID, type, paperType, issued, expiry);
     }
-    private string readOption(string title, string label, List<string> options)
+
+    private string readOption(string label, List<string> options)
     {
-        ConsoleUi.heading(title + " / " + label);
+        Console.WriteLine(label);
         int index = Input.selectFromList(options);
+        Console.WriteLine();
         if (index < 0)
         {
             return null;
         }
         if (options[index] == "Other")
         {
-            ConsoleUi.heading(title + " / Other");
-            return Input.readRequired("Enter your own " + label.ToLower() + ": ");
+            string customOption = Input.readRequired("Enter your own " + label.ToLower() + ": ");
+            Console.WriteLine();
+            return customOption;
         }
         return options[index];
     }
 }
-// [OOP - ENCAPSULATION] Requirement details and accepted alternatives are private fields.
+
 class RequirementChecklist
 {
+    // [OOP - ENCAPSULATION] Requirement details and accepted alternatives are private fields.
     private int requirementID;
     private string requirementName;
     private string instructions;
     private int requiredCount;                      // "2 Valid IDs" needs 2, everything else needs 1
     private List<string> options = new List<string>();   // the document names that are accepted
+
     public RequirementChecklist(int requirementID, string requirementName)
     {
         this.requirementID = requirementID;
         this.requirementName = requirementName;
         this.instructions = "";
+
         if (Input.sameText(requirementName, "2 Valid IDs"))
         {
             requiredCount = 2;
@@ -1249,6 +1413,7 @@ class RequirementChecklist
         {
             requiredCount = 1;
         }
+
         string[] parts = requirementName.Split('/');
         foreach (string part in parts)
         {
@@ -1269,11 +1434,13 @@ class RequirementChecklist
             }
         }
     }
+
     public int getRequirementID() { return requirementID; }
     public string getRequirementName() { return requirementName; }
     public string getInstructions() { return instructions; }
     public int getRequiredCount() { return requiredCount; }
     public List<string> getOptions() { return options; }
+
     private void addOption(string option)
     {
         if (!Input.listContains(options, option))
@@ -1282,23 +1449,27 @@ class RequirementChecklist
         }
     }
 }
-// [OOP - ENCAPSULATION] Checklist data is held in private fields and managed through methods.
+
 class GoalChecklist
 {
+    // [OOP - ENCAPSULATION] Checklist data is held in private fields and managed through methods.
     private int checklistID;       // 0 means a user's own custom goal
     private string goalName;
     private string goalDescription;
     private List<RequirementChecklist> requirements = new List<RequirementChecklist>();
+
     public GoalChecklist(int checklistID, string goalName, string goalDescription)
     {
         this.checklistID = checklistID;
         this.goalName = goalName;
         this.goalDescription = goalDescription;
     }
+
     public int getChecklistID() { return checklistID; }
     public string getGoalName() { return goalName; }
     public string getGoalDescription() { return goalDescription; }
     public List<RequirementChecklist> getRequirements() { return requirements; }
+
     // Asks for a comma-separated list until at least one valid requirement is typed.
     public void manageRequirements()
     {
@@ -1312,6 +1483,7 @@ class GoalChecklist
             ConsoleUi.error("Enter at least one requirement. List '2 Valid IDs' on its own.");
         }
     }
+
     // Replaces the requirements. Returns false (and changes nothing) if none were valid.
     // [OOP - ENCAPSULATION / ABSTRACTION] updateChecklist() manages changes and restores the old list if validation fails.
     public bool updateChecklist(string[] names)
@@ -1329,11 +1501,13 @@ class GoalChecklist
         }
         return true;
     }
+
     // Skips blank entries, duplicates, and "2 Valid IDs" mixed with other choices.
     private void addRequirement(string name)
     {
         string label = name.Trim();
         string[] parts = label.Split('/');
+
         foreach (string part in parts)
         {
             if (part.Trim().Length == 0)
@@ -1360,19 +1534,22 @@ class GoalChecklist
         }
         requirements.Add(new RequirementChecklist(requirements.Count + 1, label));
     }
+
     private bool validateChecklist()
     {
         return requirements.Count > 0;
     }
 }
+
 // A goal's own copy of one requirement. It remembers whether it is Ready or Pending.
-// [OOP - ENCAPSULATION] Requirement status and action are stored privately and accessed through methods.
 class GoalRequirement
 {
+    // [OOP - ENCAPSULATION] Requirement status and action are stored privately and accessed through methods.
     private int goalRequirementID;
     private RequirementChecklist requirementChecklist;
     private string status;
     private string action;
+
     public GoalRequirement(int goalRequirementID, RequirementChecklist requirementChecklist)
     {
         this.goalRequirementID = goalRequirementID;
@@ -1380,10 +1557,12 @@ class GoalRequirement
         this.status = "Pending";
         this.action = "";
     }
+
     public RequirementChecklist getRequirementChecklist() { return requirementChecklist; }
     public string getRequirementName() { return requirementChecklist.getRequirementName(); }
     public string getStatus() { return status; }
     public string getAction() { return action; }
+
     // The accepted documents that the vault has and that are still valid on the deadline.
     public List<string> getReadyOptions(Vault vault, DateTime deadline)
     {
@@ -1397,12 +1576,14 @@ class GoalRequirement
         }
         return ready;
     }
+
     // True if the vault already has enough valid documents for this requirement.
     public bool checkAvailability(Vault vault, DateTime deadline)
     {
         int readyCount = getReadyOptions(vault, deadline).Count;
         return readyCount >= requirementChecklist.getRequiredCount();
     }
+
     // [OOP - ABSTRACTION] updateStatus() hides the logic used to determine readiness and required action.
     public void updateStatus(Vault vault, DateTime deadline)
     {
@@ -1420,9 +1601,10 @@ class GoalRequirement
         }
     }
 }
-// [OOP - ENCAPSULATION] Goal state, deadline, progress, and requirements are private fields.
+
 class Goal
 {
+    // [OOP - ENCAPSULATION] Goal state, deadline, progress, and requirements are private fields.
     private int goalID;
     private GoalChecklist goalChecklist;
     private DateTime deadline;
@@ -1430,6 +1612,7 @@ class Goal
     private double progress;
     private string goalStatus;
     private List<GoalRequirement> requirements = new List<GoalRequirement>();
+
     public Goal(int goalID, GoalChecklist goalChecklist, DateTime deadline)
     {
         this.goalID = goalID;
@@ -1438,22 +1621,26 @@ class Goal
         this.dateCreated = DateTime.Today;
         this.progress = 0;
         this.goalStatus = "Active";
+
         // The goal copies the checklist, so later changes to a preset only affect new goals.
         foreach (RequirementChecklist item in goalChecklist.getRequirements())
         {
             requirements.Add(new GoalRequirement(requirements.Count + 1, item));
         }
     }
+
     public GoalChecklist getGoalChecklist() { return goalChecklist; }
     public string getGoalName() { return goalChecklist.getGoalName(); }
     public DateTime getDeadline() { return deadline; }
     public double getProgress() { return progress; }
     public string getGoalStatus() { return goalStatus; }
     public List<GoalRequirement> getRequirements() { return requirements; }
+
     public void setDeadline(DateTime newDeadline)
     {
         deadline = newDeadline;
     }
+
     // Progress = ready requirements divided by all requirements.
     // [OOP - ABSTRACTION] calculateProgress() hides the requirement-checking logic behind a single method.
     public double calculateProgress(Vault vault)
@@ -1470,6 +1657,7 @@ class Goal
         progress = (double)readyCount / requirements.Count;
         return progress;
     }
+
     public bool checkRequirements(Vault vault)
     {
         foreach (GoalRequirement requirement in requirements)
@@ -1481,10 +1669,12 @@ class Goal
         }
         return true;
     }
+
     public int calculateDaysLeft()
     {
         return (deadline - DateTime.Today).Days;
     }
+
     public int calculateProcessingDays(List<DocumentType> actions)
     {
         int total = 0;
@@ -1494,11 +1684,13 @@ class Goal
         }
         return total;
     }
+
     // Is there enough time (a buffer of 0 days or more)?
     public bool checkFeasibility(int bufferDays)
     {
         return bufferDays >= 0;
     }
+
     public void updateGoalStatus(int bufferDays, int actionCount)
     {
         if (!checkFeasibility(bufferDays))
@@ -1514,20 +1706,24 @@ class Goal
             goalStatus = "On Track";
         }
     }
+
     // Works out which documents still have to be prepared, in the order to do them.
     // [OOP - ABSTRACTION] makeActionPlan() hides the details of identifying and ordering outstanding documents.
     public List<DocumentType> makeActionPlan(Vault vault)
     {
         List<DocumentType> actions = new List<DocumentType>();
         calculateProgress(vault);
+
         foreach (GoalRequirement requirement in requirements)
         {
             if (requirement.checkAvailability(vault, deadline))
             {
                 continue;   // already satisfied
             }
+
             RequirementChecklist checklistLine = requirement.getRequirementChecklist();
             List<string> ready = requirement.getReadyOptions(vault, deadline);
+
             // The accepted documents we do not have in usable form.
             // Ones already in the vault (expired) go first, because renewing is easier.
             List<DocumentType> options = new List<DocumentType>();
@@ -1545,6 +1741,7 @@ class Goal
                     options.Add(Program.findDocumentType(name));
                 }
             }
+
             foreach (DocumentType type in options)
             {
                 // How many of these options are already in the plan?
@@ -1565,6 +1762,7 @@ class Goal
         }
         return actions;
     }
+
     // Adds a document to the plan. Anything it depends on is added before it.
     private void addAction(DocumentType type, Vault vault, List<DocumentType> actions)
     {
@@ -1581,6 +1779,7 @@ class Goal
         }
         actions.Add(type);
     }
+
     private bool isInList(List<DocumentType> list, DocumentType type)
     {
         foreach (DocumentType item in list)
@@ -1593,14 +1792,16 @@ class Goal
         return false;
     }
 }
+
 // "documentType needs requiredDocumentType first."
-// [OOP - ENCAPSULATION] Prerequisite-rule attributes are private and read through getters.
 class PrerequisiteRule
 {
+    // [OOP - ENCAPSULATION] Prerequisite-rule attributes are private and read through getters.
     private int prerequisiteID;
     private DocumentType documentType;
     private DocumentType requiredDocumentType;
     private string prerequisiteDescription;
+
     public PrerequisiteRule(int prerequisiteID, DocumentType documentType, DocumentType requiredDocumentType, string prerequisiteDescription)
     {
         this.prerequisiteID = prerequisiteID;
@@ -1608,10 +1809,12 @@ class PrerequisiteRule
         this.requiredDocumentType = requiredDocumentType;
         this.prerequisiteDescription = prerequisiteDescription;
     }
+
     public int getPrerequisiteID() { return prerequisiteID; }
     public DocumentType getTargetDocument() { return documentType; }
     public DocumentType getRequiredDocument() { return requiredDocumentType; }
     public string getPrerequisiteDescription() { return prerequisiteDescription; }
+
     // True if "start" needs "target" (directly, or through other rules), or if they are the same.
     // The method calls itself to follow a chain such as A needs B, B needs C.
     public static bool checkPrerequisite(DocumentType start, DocumentType target)
@@ -1633,6 +1836,7 @@ class PrerequisiteRule
         return false;
     }
 }
+
 static class Input
 {
     public static string readInput(string prompt, ConsoleColor color = ConsoleColor.Yellow)
@@ -1645,6 +1849,7 @@ static class Input
         }
         return text.Trim();
     }
+
     public static string readRequired(string prompt)
     {
         while (true)
@@ -1657,6 +1862,7 @@ static class Input
             ConsoleUi.error("Please enter a value.");
         }
     }
+
     // [OOP - ABSTRACTION] readChoice() hides input parsing and validation from callers.
     public static int readChoice(string prompt, int maximum)
     {
@@ -1667,15 +1873,17 @@ static class Input
             {
                 return choice;
             }
-            ConsoleUi.error(maximum == 0 ? "Enter 0 to go back." : "Enter a number from 0 to " + maximum + ".");
+            ConsoleUi.error("Enter a number from 0 to " + maximum + ".");
         }
     }
+
     // Prints options 1, 2, 3... then 0 for the exit label. Returns the number chosen.
     public static int showMenu(string exitLabel, params string[] labels)
     {
         ConsoleUi.options(exitLabel, labels);
         return readChoice("Choice: ", labels.Length);
     }
+
     // Prints a numbered list plus "Back". Returns the position in the list, or -1 for Back.
     public static int selectFromList(List<string> labels)
     {
@@ -1686,6 +1894,7 @@ static class Input
         ConsoleUi.option(0, "Back");
         return readChoice("Choose an item: ", labels.Count) - 1;
     }
+
     public static bool confirm(string prompt)
     {
         while (true)
@@ -1696,6 +1905,7 @@ static class Input
             ConsoleUi.error("Enter Y or N.");
         }
     }
+
     // Reads a date like 2026-12-31. Returns null only when a blank is allowed.
     // [OOP - ABSTRACTION] readOptionalDate() hides date parsing and range validation.
     public static DateTime? readOptionalDate(string prompt, DateTime minimum, DateTime maximum, bool allowBlank = true)
@@ -1718,6 +1928,7 @@ static class Input
             ConsoleUi.error("Enter a date in YYYY-MM-DD format within the allowed range.");
         }
     }
+
     // Reads visible credentials for classroom debugging, using normal console input.
     public static string readSecret(string prompt, ConsoleColor color = ConsoleColor.Yellow)
     {
@@ -1729,15 +1940,18 @@ static class Input
         }
         return line;
     }
+
     public static string formatDate(DateTime date)
     {
         return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
+
     // Compares two texts and ignores capital letters.
     public static bool sameText(string first, string second)
     {
         return string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
     }
+
     public static bool listContains(List<string> list, string text)
     {
         foreach (string item in list)
@@ -1750,166 +1964,71 @@ static class Input
         return false;
     }
 }
+
 static class ConsoleUi
 {
     // After a message is shown, the next heading waits for Enter so the message is not wiped away.
     private static bool keepScreenVisible = false;
-    private static bool alternateScreen;
-    private static int rowsUsed;
-    private static int column;
-    private static int menuTop;
-    private static int screenWidth;
-    private static int screenHeight;
-    // Windows needs virtual terminal processing enabled before it accepts screen commands.
-    private static IntPtr outputHandle;
-    private static uint originalMode;
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr GetStdHandle(int handle);
-    [DllImport("kernel32.dll")]
-    private static extern bool GetConsoleMode(IntPtr handle, out uint mode);
-    [DllImport("kernel32.dll")]
-    private static extern bool SetConsoleMode(IntPtr handle, uint mode);
-    private static bool canClearScreen()
+
+    public static bool canClearScreen()
     {
         return !Console.IsInputRedirected && !Console.IsOutputRedirected &&
             Environment.GetEnvironmentVariable("TERM") != "dumb";
     }
-    public static void beginSession()
-    {
-        if (!canClearScreen())
-        {
-            showBanner();
-            return;
-        }
-        if (Environment.OSVersion.Platform == PlatformID.Win32NT)
-        {
-            const int standardOutput = -11;
-            const uint processedOutput = 0x0001;
-            const uint virtualTerminal = 0x0004;
-            outputHandle = GetStdHandle(standardOutput);
-            if (!GetConsoleMode(outputHandle, out originalMode) ||
-                !SetConsoleMode(outputHandle, originalMode | processedOutput | virtualTerminal))
-            {
-                return; // The legacy console can still use Console.Clear().
-            }
-        }
-        else if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TERM")))
-        {
-            return;
-        }
-        // The app gets a temporary screen, separate from the shell's scrollback.
-        alternateScreen = true;
-        Console.CancelKeyPress += onCancel;
-        Console.Write("\x1b[?1049h");
-        clearMenu();
-    }
-    private static void onCancel(object sender, ConsoleCancelEventArgs args)
-    {
-        endSession();
-    }
-    public static void endSession()
-    {
-        if (!alternateScreen) return;
-        alternateScreen = false;
-        Console.CancelKeyPress -= onCancel;
-        try
-        {
-            // Restore full-screen scrolling before returning to the shell.
-            Console.Write("\x1b[r\x1b[?1049l");
-        }
-        finally
-        {
-            if (outputHandle != IntPtr.Zero) SetConsoleMode(outputHandle, originalMode);
-        }
-    }
-    // Keep the banner in place. Only the rows below it belong to the current menu.
-    private static void clearMenu()
-    {
-        int width = Console.WindowWidth;
-        int height = Console.WindowHeight;
-        if (alternateScreen && width == screenWidth && height == screenHeight && height > 0)
-        {
-            Console.Write($"\x1b[{menuTop + 1};1H\x1b[J");
-            rowsUsed = menuTop;
-            column = 0;
-            return;
-        }
-        // Draw the header on startup, after a resize, or on a legacy Windows console.
-        if (alternateScreen)
-        {
-            Console.Write("\x1b[r\x1b[H\x1b[2J");
-        }
-        else
-        {
-            Console.Clear();
-        }
-        screenWidth = width;
-        screenHeight = height;
-        rowsUsed = 0;
-        column = 0;
-        menuTop = 0;
-        if (width >= 52 && height >= 21)
-        {
-            showBanner();
-            line();
-        }
-        else if (width >= 8 && height >= 10)
-        {
-            write("InOrder", ConsoleColor.Cyan, true);
-        }
-        if (alternateScreen && rowsUsed > 0)
-        {
-            // Restrict scrolling to the menu so long lists and input cannot move the logo.
-            menuTop = rowsUsed;
-            Console.Write($"\x1b[{menuTop + 1};{height}r\x1b[{menuTop + 1};1H");
-        }
-    }
-    private static void showBanner()
+
+    public static void showBanner()
     {
         string[] bannerLines = new string[]
         {
-            @" \_\_\_\_\_                                       \_\_\_\_\_ ",
-            @"( \_\_\_ )-------------------------------------( \_\_\_ )",
+            @" _____                                       _____ ",
+            @"( ___ )-------------------------------------( ___ )",
             @" |   |                                       |   | ",
-            @" |   |  \_\_\_        \_\_\_          \_            |   | ",
-            @" |   | |\_ \_|\_ \_\_  / \_ \ \_ \_\_ \_\_| | \_\_\_ \_ \_\_  |   | ",
-            @" |   |  | || '\_ \\| | | | '\_\_/ \_\` |/ \_ \ '\_\_| |   | ",
-            @" |   |  | || | | | |\_| | | | (\_| |  \_\_/ |    |   | ",
-            @" |   | |\_\_\_|\_| |\_|\\\_\_\_/|\_|  \\\_\_,\_|\\\_\_\_|\_|    |   | ",
-            @" |\_\_\_|                                       |\_\_\_| ",
-            @"(\_\_\_\_\_)-------------------------------------(\_\_\_\_\_)"
+            @" |   |  ___        ___          _            |   | ",
+            @" |   | |_ _|_ __  / _ \ _ __ __| | ___ _ __  |   | ",
+            @" |   |  | || '_ \| | | | '__/ _` |/ _ \ '__| |   | ",
+            @" |   |  | || | | | |_| | | | (_| |  __/ |    |   | ",
+            @" |   | |___|_| |_|\___/|_|  \__,_|\___|_|    |   | ",
+            @" |___|                                       |___| ",
+            @"(_____)-------------------------------------(_____)"
         };
         foreach (string line in bannerLines)
         {
             write(line, ConsoleColor.Cyan, true);
         }
     }
-    private static void pause(string message)
+
+    // [OOP - POLYMORPHISM: method overloading / compile-time polymorphism] heading(string) uses the default color.
+    public static void heading(string title)
     {
-        ConsoleColor oldColor = Console.ForegroundColor;
-        Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.Write(message);
-        Console.ForegroundColor = oldColor;
-        if (Console.ReadLine() == null) throw new EndOfStreamException();
+        heading(title, ConsoleColor.Cyan);
     }
-    // Every menu, picker and results view starts here. Fields in one form stay together.
-    public static void heading(string title, ConsoleColor color = ConsoleColor.Cyan)
+
+    // [OOP - POLYMORPHISM: method overloading / compile-time polymorphism] Same name, different parameters.
+    // heading(string, ConsoleColor) lets the caller choose a color; the compiler selects the matching overload.
+    public static void heading(string title, ConsoleColor color)
     {
         if (canClearScreen())
         {
-            if (keepScreenVisible) pause("\nPress Enter to continue...");
-            clearMenu();
-        }
-        else
-        {
-            Console.WriteLine();
+            if (keepScreenVisible)
+            {
+                write("\nPress Enter to continue...", ConsoleColor.Yellow, false);
+                if (Console.ReadLine() == null)
+                {
+                    throw new EndOfStreamException();
+                }
+            }
+            Console.Clear();
+            showBanner();
         }
         keepScreenVisible = false;
+
         string border = "+" + new string('-', title.Length + 2) + "+";
+        Console.WriteLine();
         write(border, color, true);
         write("| " + title + " |", color, true);
         write(border, color, true);
     }
+
     // Prints 1, 2, 3... for the labels, then 0 for the exit label.
     public static void options(string exitLabel, params string[] labels)
     {
@@ -1919,44 +2038,42 @@ static class ConsoleUi
         }
         option(0, exitLabel);
     }
+
     public static void option(int number, string label)
     {
-        if (number == 0 && (label == "Back" || label == "Log out"))
-        {
-            ConsoleColor color = label == "Back" ? ConsoleColor.Yellow : ConsoleColor.Red;
-            write(number + ". " + label, color, true);
-            return;
-        }
         write(number + ".", ConsoleColor.Cyan, false);
-        line(" " + label);
+        Console.WriteLine(" " + label);
     }
+
     public static void prompt(string message, ConsoleColor color)
     {
         keepScreenVisible = false;
-        write(message, color, false, isPrompt: true);
-        // ReadLine advances the cursor when the user submits the field.
-        rowsUsed++;
-        column = 0;
+        write(message, color, false);
     }
+
     public static void loading()
     {
-        line("Loading . . .");
+        Console.WriteLine("Loading . . .");
     }
+
     public static void notice(string message)
     {
         keepScreenVisible = true;
-        line(message);
+        Console.WriteLine(message);
     }
+
     public static void error(string message)
     {
         keepScreenVisible = true;
         write(message, ConsoleColor.Red, true);
     }
+
     public static void success(string message)
     {
         keepScreenVisible = true;
         write(message, ConsoleColor.Green, true);
     }
+
     public static void status(string status, string suffix = "")
     {
         ConsoleColor color = ConsoleColor.Yellow;
@@ -1970,56 +2087,24 @@ static class ConsoleUi
         }
         keepScreenVisible = true;
         write(status, color, false);
-        line(suffix);
+        Console.WriteLine(suffix);
     }
-    public static void line(string message = "")
+
+    // [OOP - ABSTRACTION / ENCAPSULATION] Private helper hides console color handling from public UI methods.
+    private static void write(string text, ConsoleColor color, bool newLine)
     {
-        write(message, null, true);
-    }
-    public static void text(string message)
-    {
-        write(message, null, false);
-    }
-    // The alternate screen has no scrollback. Pause long lists before rows disappear.
-    private static void reserveSpace(string text, bool newLine, bool isPrompt)
-    {
-        int width = Console.WindowWidth;
-        int height = Console.WindowHeight;
-        if (width <= 0 || height < 4) return;
-        int extraRows = 0;
-        int endColumn = column;
-        foreach (char ch in text)
-        {
-            if (ch == '\n' || endColumn == width)
-            {
-                extraRows++;
-                endColumn = 0;
-            }
-            if (ch != '\n') endColumn++;
-        }
-        // Leave space for the input prompt on the final page of choices.
-        int limit = height - (isPrompt ? 1 : 2);
-        if (column == 0 && rowsUsed > menuTop && rowsUsed + extraRows >= limit)
-        {
-            pause("Press Enter for more...");
-            clearMenu();
-        }
-        rowsUsed += extraRows + (newLine ? 1 : 0);
-        column = newLine ? 0 : endColumn;
-    }
-    private static void write(string text, ConsoleColor? color, bool newLine, bool isPrompt = false)
-    {
-        if (alternateScreen) reserveSpace(text, newLine, isPrompt);
         ConsoleColor oldColor = Console.ForegroundColor;
-        if (color.HasValue) Console.ForegroundColor = color.Value;
-        try
+        Console.ForegroundColor = color;
+        if (newLine)
         {
-            if (newLine) Console.WriteLine(text);
-            else Console.Write(text);
+            Console.WriteLine(text);
         }
-        finally
+        else
         {
-            if (color.HasValue) Console.ForegroundColor = oldColor;
+            Console.Write(text);
         }
+        Console.ForegroundColor = oldColor;
     }
 }
+
+
